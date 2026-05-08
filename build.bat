@@ -1,0 +1,3 @@
+@echo off
+echo Building DesaKita...
+node_modules\.bin\tsc && node_modules\.bin\vite build
