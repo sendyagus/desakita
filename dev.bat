@@ -1,6 +1,16 @@
 @echo off
-echo Starting DesaKita Development Server...
+echo ========================================
+echo   DesaKita - Development
+echo ========================================
 echo.
-echo Pastikan file .env sudah diisi dengan credentials Supabase!
+echo Terminal 1: Backend Laravel (MySQL)
+echo   cd backend
+echo   php artisan serve
 echo.
-node_modules\.bin\vite
+echo Terminal 2: Frontend React
+echo   npm run dev
+echo.
+echo Pastikan MySQL Laragon aktif dan database "desakita" sudah dibuat.
+echo Jalankan migrasi: cd backend ^&^& php artisan migrate --seed
+echo.
+npm run dev

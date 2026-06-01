@@ -1,20 +1,8 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/Navbar'
-
-interface Destination {
-  id: number
-  name: string
-  description: string
-  image: string
-  location: string
-  category: string
-  rating: number
-  reviews: number
-  price: string
-  facilities: string[]
-  openHours: string
-}
+import SpkAdvancedModal from '../components/SpkAdvancedModal'
+import { api, type Destination } from '../lib/api'
 
 export default function Wisata() {
   const [searchTerm, setSearchTerm] = useState('')
@@ -22,113 +10,23 @@ export default function Wisata() {
   const [selectedLocation, setSelectedLocation] = useState('semua')
   const [sortBy, setSortBy] = useState('popular')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+  const [destinations, setDestinations] = useState<Destination[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
+  const [showSpkModal, setShowSpkModal] = useState(false)
 
-  const destinations: Destination[] = [
-    {
-      id: 1,
-      name: 'Pantai Indah Kemiling',
-      description: 'Pantai dengan pemandangan sunset yang menakjubkan dan pasir putih yang bersih. Cocok untuk keluarga dan foto-foto.',
-      image: 'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=800&auto=format&fit=crop',
-      location: 'Bali',
-      category: 'pantai',
-      rating: 4.8,
-      reviews: 245,
-      price: 'Rp 25.000',
-      facilities: ['Parkir', 'Toilet', 'Mushola', 'Warung Makan'],
-      openHours: '06:00 - 18:00'
-    },
-    {
-      id: 2,
-      name: 'Gunung Hijau Adventure',
-      description: 'Pendakian dengan pemandangan alam yang memukau. Trek yang menantang dengan pemanduan profesional.',
-      image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&auto=format&fit=crop',
-      location: 'Jawa Timur',
-      category: 'gunung',
-      rating: 4.9,
-      reviews: 189,
-      price: 'Rp 50.000',
-      facilities: ['Guide', 'Camping Area', 'Toilet', 'Pos Kesehatan'],
-      openHours: '05:00 - 17:00'
-    },
-    {
-      id: 3,
-      name: 'Air Terjun Pelangi',
-      description: 'Air terjun alami dengan kolam jernih yang menyegarkan. Spot foto instagramable dengan pelangi alami.',
-      image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?w=800&auto=format&fit=crop',
-      location: 'Sumatera',
-      category: 'air terjun',
-      rating: 4.7,
-      reviews: 156,
-      price: 'Rp 15.000',
-      facilities: ['Parkir', 'Toilet', 'Gazebo', 'Area Piknik'],
-      openHours: '07:00 - 17:00'
-    },
-    {
-      id: 4,
-      name: 'Desa Tradisional Nusantara',
-      description: 'Pengalaman budaya dan tradisi lokal yang autentik. Belajar kerajinan tangan dan kuliner tradisional.',
-      image: 'https://images.unsplash.com/photo-1555400038-63f5ba517a47?w=800&auto=format&fit=crop',
-      location: 'Yogyakarta',
-      category: 'desa',
-      rating: 4.6,
-      reviews: 203,
-      price: 'Rp 30.000',
-      facilities: ['Homestay', 'Workshop', 'Restoran', 'Toko Souvenir'],
-      openHours: '08:00 - 20:00'
-    },
-    {
-      id: 5,
-      name: 'Danau Biru Kemiling',
-      description: 'Danau dengan air biru kristal yang menenangkan. Aktivitas perahu dan memancing tersedia.',
-      image: 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=800&auto=format&fit=crop',
-      location: 'Sulawesi',
-      category: 'danau',
-      rating: 4.8,
-      reviews: 178,
-      price: 'Rp 20.000',
-      facilities: ['Perahu', 'Pemancingan', 'Parkir', 'Cafe'],
-      openHours: '06:00 - 18:00'
-    },
-    {
-      id: 6,
-      name: 'Hutan Pinus Asri',
-      description: 'Hutan pinus yang sejuk dan instagramable. Spot foto dengan hammock dan dekorasi unik.',
-      image: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&auto=format&fit=crop',
-      location: 'Jawa Tengah',
-      category: 'hutan',
-      rating: 4.5,
-      reviews: 267,
-      price: 'Rp 10.000',
-      facilities: ['Spot Foto', 'Parkir', 'Toilet', 'Warung'],
-      openHours: '07:00 - 17:00'
-    },
-    {
-      id: 7,
-      name: 'Bukit Sakura Kemiling',
-      description: 'Bukit dengan pemandangan kota yang spektakuler. Spot sunset terbaik di Kemiling.',
-      image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&auto=format&fit=crop',
-      location: 'Lampung',
-      category: 'gunung',
-      rating: 4.9,
-      reviews: 312,
-      price: 'Rp 15.000',
-      facilities: ['Viewing Deck', 'Cafe', 'Parkir', 'Toilet'],
-      openHours: '05:00 - 19:00'
-    },
-    {
-      id: 8,
-      name: 'Pantai Mutun',
-      description: 'Pantai dengan ombak tenang, cocok untuk berenang dan snorkeling. Pemandangan pulau-pulau kecil.',
-      image: 'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=800&auto=format&fit=crop',
-      location: 'Lampung',
-      category: 'pantai',
-      rating: 4.7,
-      reviews: 198,
-      price: 'Rp 20.000',
-      facilities: ['Snorkeling', 'Banana Boat', 'Parkir', 'Restoran'],
-      openHours: '06:00 - 18:00'
-    }
-  ]
+  useEffect(() => {
+    setLoading(true)
+    setLoadError(null)
+    api
+      .getDestinations()
+      .then(({ data }) => setDestinations(data))
+      .catch((err) =>
+        setLoadError(err instanceof Error ? err.message : 'Gagal memuat data wisata')
+      )
+      .finally(() => setLoading(false))
+  }, [])
 
   const categories = [
     { value: 'semua', label: 'Semua Kategori', icon: '🌍' },
@@ -137,7 +35,8 @@ export default function Wisata() {
     { value: 'air terjun', label: 'Air Terjun', icon: '💦' },
     { value: 'desa', label: 'Desa', icon: '🏘️' },
     { value: 'danau', label: 'Danau', icon: '🌊' },
-    { value: 'hutan', label: 'Hutan', icon: '🌲' }
+    { value: 'hutan', label: 'Hutan', icon: '🌲' },
+    { value: 'penginapan', label: 'Penginapan', icon: '🏨' },
   ]
 
   const locations = [
@@ -163,7 +62,8 @@ export default function Wisata() {
         selectedCategory === 'semua' || destination.category === selectedCategory
 
       const matchesLocation =
-        selectedLocation === 'semua' || destination.location === selectedLocation
+        selectedLocation === 'semua' ||
+        destination.location.toLowerCase().includes(selectedLocation.toLowerCase())
 
       return matchesSearch && matchesCategory && matchesLocation
     })
@@ -190,10 +90,10 @@ export default function Wisata() {
     }
 
     return filtered
-  }, [searchTerm, selectedCategory, selectedLocation, sortBy])
+  }, [destinations, searchTerm, selectedCategory, selectedLocation, sortBy])
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
       <Navbar />
 
       {/* Header */}
@@ -207,34 +107,59 @@ export default function Wisata() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search and Filters */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          {/* Search Bar */}
-          <div className="mb-6">
-            <div className="relative">
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Cari destinasi wisata..."
-                className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2d5f3f] focus:border-transparent"
+        {/* Search — selalu tampil */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-4 mb-4">
+          <div className="relative">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Cari destinasi wisata..."
+              className="w-full px-4 py-3 pl-12 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2d5f3f] bg-white dark:bg-gray-900 dark:text-white"
+            />
+            <svg
+              className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
               />
-              <svg
-                className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
+            </svg>
           </div>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm transition ${
+              showFilters
+                ? 'bg-[#2d5f3f] text-white'
+                : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600'
+            }`}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+              />
+            </svg>
+            {showFilters ? 'Sembunyikan Filter' : 'Filter'}
+          </button>
+         
+        </div>
+
+        <SpkAdvancedModal open={showSpkModal} onClose={() => setShowSpkModal(false)} />
+
+        {showFilters && (
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-8">
           {/* Category Filter */}
           <div className="mb-6">
             <h3 className="text-sm font-semibold text-gray-700 mb-3">Kategori</h3>
@@ -282,6 +207,15 @@ export default function Wisata() {
                 <option value="price-low">Harga Terendah</option>
                 <option value="price-high">Harga Tertinggi</option>
               </select>
+              <button
+            type="button"
+            onClick={() => setShowSpkModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm bg-amber-500 hover:bg-amber-600 text-white transition"
+          >
+            Advanced Rekomendasi
+          </button>
+
+
             </div>
 
             {/* View Mode Toggle */}
@@ -313,6 +247,7 @@ export default function Wisata() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Results Count */}
         <div className="mb-6">
@@ -322,7 +257,14 @@ export default function Wisata() {
         </div>
 
         {/* Destinations Grid/List */}
-        {filteredDestinations.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-16 text-gray-500">Memuat destinasi...</div>
+        ) : loadError ? (
+          <div className="text-center py-16 bg-red-50 text-red-700 rounded-lg px-4">
+            {loadError}
+            <p className="text-sm mt-2">Pastikan backend Laravel berjalan di port 8000.</p>
+          </div>
+        ) : filteredDestinations.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-lg">
             <svg
               className="w-24 h-24 mx-auto text-gray-300 mb-4"
@@ -367,6 +309,9 @@ export default function Wisata() {
                     <h3 className="text-xl font-semibold text-gray-900">{destination.name}</h3>
                     <span className="text-sm text-[#2d5f3f] font-semibold whitespace-nowrap ml-2">
                       {destination.price}
+                      {destination.category === 'penginapan' && (
+                        <span className="block text-xs font-normal text-gray-500">/hari/orang</span>
+                      )}
                     </span>
                   </div>
 
@@ -403,7 +348,7 @@ export default function Wisata() {
                   </div>
 
                   <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
-                    <span>🕐 {destination.openHours}</span>
+                    <span>🕐 {destination.open_hours}</span>
                   </div>
 
                   <button className="w-full bg-[#2d5f3f] text-white py-2 rounded-lg hover:bg-[#234a32] transition font-medium">

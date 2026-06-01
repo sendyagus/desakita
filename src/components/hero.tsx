@@ -77,10 +77,10 @@ export default function Hero({ onSearch }: HeroProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
           <div className="text-center text-white">
             <h1 className="text-4xl md:text-6xl font-bold mb-6 drop-shadow-lg">
-              Jelajahi Keindahan Desa Indonesia
-            </h1>
+              Jelajahi Keindahan Kemiling
+            </h1> 
             <p className="text-xl md:text-2xl mb-8 drop-shadow-md">
-              Temukan destinasi wisata desa yang menakjubkan di seluruh nusantara
+              Temukan destinasi wisata yang menakjubkan
             </p>
 
             {/* Search Bar */}
@@ -138,7 +138,7 @@ export default function Hero({ onSearch }: HeroProps) {
             </div>
 
             <Link
-              to="/register"
+              to="/wisata"
               className="inline-block bg-white text-[#2d5f3f] px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-100 transition shadow-lg"
             >
               Mulai Petualangan
