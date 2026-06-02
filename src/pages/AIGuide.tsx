@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import LoginRequiredModal from '../components/LoginRequiredModal'
+import { useAuth } from '../contexts/AuthContext'
+import { ChatMessageBody, type ChatRecommendation } from '../lib/chatMessage'
 import { generateGeminiResponse, type ChatTurn } from '../lib/gemini'
 import { useTextToSpeech } from '../hooks/useTextToSpeech'
 import { useVoiceInput } from '../hooks/useVoiceInput'
@@ -9,31 +13,53 @@ interface Message {
   text: string
   sender: 'user' | 'bot'
   timestamp: Date
+  recommendations?: ChatRecommendation[]
 }
 
 const CHIP_SUGGESTIONS = [
-  'Wisata terbaik di Kemiling',
-  'Rekomendasi weekend Kemiling',
-  'Fasilitas Bukit Sakura',
-  'Kuliner khas Lampung',
-  'Wisata keluarga terdekat',
+  'Rekomendasikan 3 wisata terbaik di Kemiling',
+  'Penginapan terdekat Bukit Sakura',
+  'Bantu saya booking penginapan',
+  'Hitung biaya 2 malam 3 orang Rp 350rb/hari',
+  'Status booking saya',
 ]
 
 const QUICK_ACTIONS = [
-  { icon: '🏖️', label: 'Rekomendasi Wisata' },
-  { icon: '🏔️', label: 'Wisata Keluarga' },
-  { icon: '🎯', label: 'Bukit Sakura' },
-  { icon: '🌊', label: 'Wisata Terdekat' },
-  { icon: '💡', label: 'Kuliner Lampung' },
+  { icon: '🏖️', label: 'Rekomendasi wisata populer' },
+  { icon: '🏨', label: 'Cari penginapan terdekat' },
+  { icon: '📋', label: 'Cara booking & bayar' },
+  { icon: '🎯', label: 'Wisata keluarga murah' },
+  { icon: '🍜', label: 'Kuliner Kemiling' },
 ]
 
 export default function AIGuide() {
+  const navigate = useNavigate()
+  const { user, loading: authLoading } = useAuth()
   const [messages, setMessages] = useState<Message[]>([])
   const [inputText, setInputText] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [autoSpeak, setAutoSpeak] = useState(true)
   const [playingMessageId, setPlayingMessageId] = useState<number | null>(null)
+
+  if (!authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <Navbar />
+        <LoginRequiredModal
+          open
+          title="Login diperlukan"
+          message="AI Guide hanya bisa diakses setelah login."
+          confirmLabel="Login"
+          cancelLabel="Kembali"
+          onClose={() => navigate('/')}
+          onConfirm={() => {
+            navigate('/login', { state: { from: '/guide' } })
+          }}
+        />
+      </div>
+    )
+  }
 
   const chatEndRef = useRef<HTMLDivElement>(null)
   const textInputRef = useRef<HTMLTextAreaElement>(null)
@@ -78,18 +104,26 @@ export default function AIGuide() {
       setIsTyping(true)
 
       try {
-        const reply = await generateGeminiResponse(historyForApi, messageText)
+        const { reply, recommendations } = await generateGeminiResponse(
+          historyForApi,
+          messageText
+        )
         const botId = Date.now() + 1
         const botMessage: Message = {
           id: botId,
           text: reply,
           sender: 'bot',
           timestamp: new Date(),
+          recommendations,
         }
         setMessages((prev) => [...prev, botMessage])
 
         if (autoSpeak || fromVoice) {
-          speak(reply, botId, (playing) =>
+          const speakText = reply.replace(
+            /\[\[(?:wisata|booking):\d+\|([^\]]+)\]\]/g,
+            '$1'
+          )
+          speak(speakText, botId, (playing) =>
             setPlayingMessageId(playing ? botId : null)
           )
         }
@@ -225,10 +259,12 @@ export default function AIGuide() {
                     Halo! Saya DeKit Bot
                   </h1>
                   <p className="text-white/90 mb-2">
-                    Chat interaktif dengan suara — ketik atau bicara ke mikrofon
+                    Rekomendasi wisata dari database DesaKita & bantuan booking penginapan
                   </p>
                   <p className="text-sm text-white/75">
-                    Wisata Kemiling & Bandar Lampung · powered by Gemini
+                    {user
+                      ? `Halo ${user.name} — tanya status booking atau minta rekomendasi`
+                      : 'Login untuk bantuan booking & riwayat · Kemiling & Lampung'}
                   </p>
                 </div>
 
@@ -294,9 +330,16 @@ export default function AIGuide() {
                               : 'bg-white text-gray-900 shadow-sm'
                           }`}
                         >
-                          <p className="text-sm whitespace-pre-wrap break-words">
-                            {message.text}
-                          </p>
+                          {message.sender === 'bot' ? (
+                            <ChatMessageBody
+                              text={message.text}
+                              recommendations={message.recommendations}
+                            />
+                          ) : (
+                            <p className="text-sm whitespace-pre-wrap break-words">
+                              {message.text}
+                            </p>
+                          )}
                         </div>
                         {message.sender === 'bot' && (
                           <button

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import BookingReceipt from '../components/BookingReceipt'
+import LoginRequiredModal from '../components/LoginRequiredModal'
 import { useAuth } from '../contexts/AuthContext'
 import {
   api,
@@ -40,6 +41,7 @@ function mapsOpenUrl(url: string | null | undefined, location: string): string {
 export default function WisataDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const [selectedImage, setSelectedImage] = useState(0)
   const [showBookingModal, setShowBookingModal] = useState(false)
@@ -61,6 +63,16 @@ export default function WisataDetail() {
   const [bookingError, setBookingError] = useState<string | null>(null)
   const [bookingStep, setBookingStep] = useState<'form' | 'payment'>('form')
   const [completedBooking, setCompletedBooking] = useState<Booking | null>(null)
+  const openBookingState = location.state as
+    | { openBooking?: boolean; accommodation_id?: number }
+    | null
+  const [shouldOpenBooking, setShouldOpenBooking] = useState(
+    () => Boolean(openBookingState?.openBooking)
+  )
+  const [pendingAccommodationId, setPendingAccommodationId] = useState<
+    number | null
+  >(() => openBookingState?.accommodation_id ?? null)
+  const [showLoginModal, setShowLoginModal] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -85,6 +97,72 @@ export default function WisataDetail() {
       })
       .finally(() => setLoading(false))
   }, [id])
+
+  useEffect(() => {
+    if (!shouldOpenBooking || loading || !raw) return
+    setShouldOpenBooking(false)
+    navigate(location.pathname, { replace: true, state: {} })
+
+    if (!user) {
+      setShowLoginModal(true)
+      return
+    }
+
+    const openForAccommodation = (acc: Accommodation) => {
+      setBookingForm({
+        guest_name: user.name,
+        phone: '',
+        check_in: '',
+        check_out: '',
+        guests_count: 2,
+      })
+      setBookingError(null)
+      setBookingStep('form')
+      setSelectedAccommodation(acc)
+      setShowBookingModal(true)
+    }
+
+    if (raw.category === 'penginapan') {
+      openForAccommodation({
+        id: raw.id,
+        name: raw.name,
+        type: raw.lodging_type || 'Penginapan',
+        price: raw.price,
+        pricePerDayPerPerson: raw.price_value || parseRupiah(raw.price),
+        rating: raw.rating,
+        image: resolveMediaUrl(raw.image),
+        distance: raw.location,
+        facilities: raw.facilities,
+      })
+    } else if (nearbyItems.length > 0) {
+      const chosen =
+        pendingAccommodationId != null
+          ? nearbyItems.find((x) => x.id === pendingAccommodationId) ??
+            nearbyItems[0]
+          : nearbyItems[0]
+      openForAccommodation({
+        id: chosen.id,
+        name: chosen.name,
+        type: chosen.type,
+        price: chosen.price,
+        pricePerDayPerPerson: chosen.price_per_day_per_person,
+        rating: chosen.rating,
+        image: resolveMediaUrl(chosen.image),
+        distance: chosen.distance_label,
+        facilities: chosen.facilities,
+      })
+    }
+  }, [
+    shouldOpenBooking,
+    loading,
+    raw,
+    nearbyItems,
+    user,
+    pendingAccommodationId,
+    id,
+    navigate,
+    location.pathname,
+  ])
 
   if (loading) {
     return (
@@ -167,7 +245,8 @@ export default function WisataDetail() {
 
   const handleBooking = (accommodation: Accommodation) => {
     if (!user) {
-      navigate('/login', { state: { from: `/wisata/${id}` } })
+      setPendingAccommodationId(accommodation.id)
+      setShowLoginModal(true)
       return
     }
     setBookingForm({
@@ -246,19 +325,6 @@ export default function WisataDetail() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-
-      {/* Breadcrumb */}
-      <div className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center space-x-2 text-sm text-gray-600">
-            <Link to="/" className="hover:text-[#2d5f3f]">Beranda</Link>
-            <span>/</span>
-            <Link to="/wisata" className="hover:text-[#2d5f3f]">Wisata</Link>
-            <span>/</span>
-            <span className="text-gray-900 font-medium">{destination.name}</span>
-          </div>
-        </div>
-      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
@@ -740,6 +806,25 @@ export default function WisataDetail() {
           }}
         />
       )}
+
+      <LoginRequiredModal
+        open={showLoginModal}
+        title="Login diperlukan"
+        message="Silakan login dulu untuk melakukan booking."
+        confirmLabel="Login"
+        cancelLabel="Batal"
+        onClose={() => setShowLoginModal(false)}
+        onConfirm={() => {
+          setShowLoginModal(false)
+          navigate('/login', {
+            state: {
+              from: `/wisata/${id}`,
+              openBooking: true,
+              accommodation_id: pendingAccommodationId ?? undefined,
+            },
+          })
+        }}
+      />
     </div>
   )
 }

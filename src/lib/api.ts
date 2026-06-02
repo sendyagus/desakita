@@ -267,10 +267,11 @@ export const api = {
     ),
 
   chat: (message: string, history: ChatTurn[]) =>
-    request<{ reply: string }>('/chat', {
-      method: 'POST',
-      body: JSON.stringify({ message, history }),
-    }),
+    request<{ reply: string; recommendations?: { id: number; name: string }[] }>(
+      '/chat',
+      { method: 'POST', body: JSON.stringify({ message, history }) },
+      !!getToken()
+    ),
 
   spkRecommend: (weights: SpkWeights, category?: string, search?: string) =>
     request<SpkResult>('/spk/recommend', {

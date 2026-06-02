@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError } from '../lib/api'
 
@@ -10,12 +10,26 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { signIn, user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const routeState = location.state as
+    | { from?: string; openBooking?: boolean; accommodation_id?: number }
+    | undefined
 
   useEffect(() => {
     if (!authLoading && user) {
+      if (routeState?.from) {
+        navigate(routeState.from, {
+          replace: true,
+          state: routeState.openBooking
+            ? { openBooking: true, accommodation_id: routeState.accommodation_id }
+            : undefined,
+        })
+        return
+      }
       navigate(user.is_admin ? '/admin' : '/dashboard', { replace: true })
     }
-  }, [authLoading, user, navigate])
+  }, [authLoading, user, navigate, routeState?.from, routeState?.openBooking, routeState?.accommodation_id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -29,6 +43,15 @@ export default function Login() {
       setError('')
       setLoading(true)
       const loggedIn = await signIn(email, password)
+      if (routeState?.from) {
+        navigate(routeState.from, {
+          replace: true,
+          state: routeState.openBooking
+            ? { openBooking: true, accommodation_id: routeState.accommodation_id }
+            : undefined,
+        })
+        return
+      }
       navigate(loggedIn.is_admin ? '/admin' : '/dashboard')
     } catch (err) {
       setError(
@@ -106,7 +129,6 @@ export default function Login() {
           </form>
 
           <p className="mt-4 text-xs text-center text-gray-500 dark:text-gray-400">
-            Admin demo: admin@desakita.com / admin123
           </p>
 
           <div className="mt-6 text-center">

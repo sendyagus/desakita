@@ -21,12 +21,17 @@ class ChatController extends Controller
         ]);
 
         try {
+            $user = $request->user('sanctum');
             $reply = $this->gemini->chat(
                 $validated['history'] ?? [],
-                $validated['message']
+                $validated['message'],
+                $user
             );
 
-            return response()->json(['reply' => $reply]);
+            return response()->json([
+                'reply' => $reply,
+                'recommendations' => $this->gemini->extractRecommendations($reply),
+            ]);
         } catch (\Throwable $e) {
             return response()->json([
                 'message' => $e->getMessage(),
